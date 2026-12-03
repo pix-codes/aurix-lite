@@ -8,7 +8,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/parakram/aurixpay-lite/backend/internal/core/application"
-	"github.com/parakram/aurixpay-lite/backend/internal/core/domain"
 )
 
 type AuthDeps struct {
@@ -50,6 +49,6 @@ func loginHandler(login *application.LoginUseCase) fiber.Handler {
 }
 
 func meHandler(c fiber.Ctx) error {
-	identity := c.Locals(identityKey).(domain.Identity)
+	identity := authenticatedIdentity(c)
 	return JSON(c, fiber.StatusOK, fiber.Map{"user_id": identity.UserID, "role": identity.Role})
 }

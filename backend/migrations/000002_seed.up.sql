@@ -13,6 +13,10 @@ INSERT INTO beneficiaries (id, owner_user_id, name, account_number) VALUES
     (1, 2, 'Bob Customer', '1000000002'),
     (2, 3, 'Alice Customer', '1000000001');
 
+SELECT setval(pg_get_serial_sequence('users', 'id'), (SELECT MAX(id) FROM users));
+SELECT setval(pg_get_serial_sequence('accounts', 'id'), (SELECT MAX(id) FROM accounts));
+SELECT setval(pg_get_serial_sequence('beneficiaries', 'id'), (SELECT MAX(id) FROM beneficiaries));
+
 INSERT INTO transfers (
     id, idempotency_key, source_account_id, destination_account_id,
     beneficiary_name, amount_minor, currency_code, reference_number,

@@ -13,6 +13,10 @@ import (
 
 const identityKey = "identity"
 
+func authenticatedIdentity(c fiber.Ctx) domain.Identity {
+	return c.Locals(identityKey).(domain.Identity)
+}
+
 type LoginRateLimitFunc func(ctx context.Context, ip string) (bool, error)
 
 func Authenticate(tokens application.TokenManager) fiber.Handler {

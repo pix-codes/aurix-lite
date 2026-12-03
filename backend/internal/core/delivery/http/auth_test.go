@@ -41,7 +41,7 @@ func newAuthTestApp(t *testing.T, allow LoginRateLimitFunc) (*fiber.App, *securi
 	return app, tokens
 }
 
-func authRequest(t *testing.T, app *fiber.App, method, path string, body any, token string) *http.Response {
+func newAuthRequest(t *testing.T, method, path string, body any, token string) *http.Request {
 	t.Helper()
 	var reader *bytes.Reader
 	if body != nil {
@@ -58,7 +58,12 @@ func authRequest(t *testing.T, app *fiber.App, method, path string, body any, to
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := app.Test(req)
+	return req
+}
+
+func authRequest(t *testing.T, app *fiber.App, method, path string, body any, token string) *http.Response {
+	t.Helper()
+	resp, err := app.Test(newAuthRequest(t, method, path, body, token))
 	if err != nil {
 		t.Fatalf("request failed: %v", err)
 	}

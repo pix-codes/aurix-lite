@@ -52,12 +52,24 @@ func main() {
 	}
 	defer limiter.Close()
 
+	accountRepository := postgres.NewAccountRepository(db)
 	login := application.NewLoginUseCase(postgres.NewUserRepository(db), tokens)
 	app := corehttp.NewRouter(log)
 	corehttp.RegisterAuthRoutes(app, log, corehttp.AuthDeps{
 		Login:      login,
 		Tokens:     tokens,
 		AllowLogin: limiter.Allow,
+	})
+	corehttp.RegisterAccountRoutes(app, corehttp.AccountDeps{
+		Tokens:    tokens,
+		Dashboard: application.NewDashboardUseCase(accountRepository),
+		Beneficiaries: application.NewBeneficiaryUseCase(
+			postgres.NewBeneficiaryRepository(db), accountRepository,
+		),
+	})
+	corehttp.RegisterTransferRoutes(app, corehttp.TransferDeps{
+		Tokens:    tokens,
+		Transfers: application.NewTransferUseCase(postgres.NewTransferRepository(db)),
 	})
 
 	log.Info("core-service listening", "addr", cfg.HTTPAddr, "cert", cfg.TLSCertFile)

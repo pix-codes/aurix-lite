@@ -21,6 +21,7 @@ const (
 type Transfer struct {
 	ID                   string
 	IdempotencyKey       string
+	RequestFingerprint   string
 	SourceAccountID      int64
 	DestinationAccountID int64
 	BeneficiaryName      string
