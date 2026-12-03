@@ -1,0 +1,6 @@
+.env
+infrastructure/tls/*.crt
+infrastructure/tls/*.key
+infrastructure/tls/*.pem
+Pre-Interview Project Task_Developer.pdf
+.DS_Store

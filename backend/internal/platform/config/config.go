@@ -1,0 +1,37 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"strings"
+)
+
+type Config struct {
+	HTTPAddr    string
+	TLSCertFile string
+	TLSKeyFile  string
+	LogLevel    string
+}
+
+func Load() (Config, error) {
+	cfg := Config{
+		HTTPAddr:    envOr("HTTP_ADDR", ":8443"),
+		TLSCertFile: envOr("TLS_CERT_FILE", "infrastructure/tls/local.crt"),
+		TLSKeyFile:  envOr("TLS_KEY_FILE", "infrastructure/tls/local.key"),
+		LogLevel:    strings.ToLower(envOr("LOG_LEVEL", "info")),
+	}
+
+	switch cfg.LogLevel {
+	case "debug", "info", "warn", "error":
+	default:
+		return Config{}, fmt.Errorf("config: invalid LOG_LEVEL %q", cfg.LogLevel)
+	}
+	return cfg, nil
+}
+
+func envOr(key, fallback string) string {
+	if value, ok := os.LookupEnv(key); ok && value != "" {
+		return value
+	}
+	return fallback
+}
