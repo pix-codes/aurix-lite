@@ -15,7 +15,7 @@ func TestLoad(t *testing.T) {
 			name: "defaults",
 			want: Config{
 				HTTPAddr:    ":8443",
-				DatabaseURL: "postgres://aurix:change_me@localhost:5432/aurix_core?sslmode=disable",
+				DatabaseURL: "postgres://aurix:change_me@localhost:54322/aurix_core?sslmode=disable",
 				TLSCertFile: "infrastructure/tls/local.crt",
 				TLSKeyFile:  "infrastructure/tls/local.key",
 				LogLevel:    "info",

@@ -17,7 +17,7 @@ type Config struct {
 func Load() (Config, error) {
 	cfg := Config{
 		HTTPAddr:    envOr("HTTP_ADDR", ":8443"),
-		DatabaseURL: envOr("DATABASE_URL", "postgres://aurix:change_me@localhost:5432/aurix_core?sslmode=disable"),
+		DatabaseURL: envOr("DATABASE_URL", "postgres://aurix:change_me@localhost:54322/aurix_core?sslmode=disable"),
 		TLSCertFile: envOr("TLS_CERT_FILE", "infrastructure/tls/local.crt"),
 		TLSKeyFile:  envOr("TLS_KEY_FILE", "infrastructure/tls/local.key"),
 		LogLevel:    strings.ToLower(envOr("LOG_LEVEL", "info")),
