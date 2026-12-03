@@ -1,15 +1,20 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/parakram/aurixpay-lite/backend/internal/core/application"
 	corehttp "github.com/parakram/aurixpay-lite/backend/internal/core/delivery/http"
+	"github.com/parakram/aurixpay-lite/backend/internal/core/infrastructure/postgres"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/config"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/database"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/logger"
+	"github.com/parakram/aurixpay-lite/backend/internal/platform/security"
 )
 
 func main() {
@@ -28,8 +33,33 @@ func main() {
 		fmt.Fprintln(os.Stderr, "migrate:", err)
 		os.Exit(1)
 	}
+	db, err := database.New(context.Background(), cfg.DatabaseURL)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "database:", err)
+		os.Exit(1)
+	}
+	defer db.Close()
 
+	tokens, err := security.NewJWTManager(cfg.JWTSecret, 15*time.Minute)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "security:", err)
+		os.Exit(1)
+	}
+	limiter, err := security.NewRedisLoginLimiter(cfg.RedisURL)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rate limit:", err)
+		os.Exit(1)
+	}
+	defer limiter.Close()
+
+	login := application.NewLoginUseCase(postgres.NewUserRepository(db), tokens)
 	app := corehttp.NewRouter(log)
+	corehttp.RegisterAuthRoutes(app, log, corehttp.AuthDeps{
+		Login:      login,
+		Tokens:     tokens,
+		AllowLogin: limiter.Allow,
+	})
+
 	log.Info("core-service listening", "addr", cfg.HTTPAddr, "cert", cfg.TLSCertFile)
 	if err := app.Listen(cfg.HTTPAddr, fiber.ListenConfig{
 		CertFile:              cfg.TLSCertFile,

@@ -3,7 +3,7 @@ package config
 import "testing"
 
 func TestLoad(t *testing.T) {
-	keys := []string{"HTTP_ADDR", "DATABASE_URL", "TLS_CERT_FILE", "TLS_KEY_FILE", "LOG_LEVEL"}
+	keys := []string{"HTTP_ADDR", "DATABASE_URL", "REDIS_URL", "JWT_SECRET", "TLS_CERT_FILE", "TLS_KEY_FILE", "LOG_LEVEL"}
 
 	tests := []struct {
 		name    string
@@ -16,6 +16,8 @@ func TestLoad(t *testing.T) {
 			want: Config{
 				HTTPAddr:    ":8443",
 				DatabaseURL: "postgres://aurix:change_me@localhost:54322/aurix_core?sslmode=disable",
+				RedisURL:    "redis://localhost:6379/0",
+				JWTSecret:   "",
 				TLSCertFile: "infrastructure/tls/local.crt",
 				TLSKeyFile:  "infrastructure/tls/local.key",
 				LogLevel:    "info",
@@ -26,6 +28,8 @@ func TestLoad(t *testing.T) {
 			env: map[string]string{
 				"HTTP_ADDR":     ":9443",
 				"DATABASE_URL":  "postgres://user:pass@db:5432/other?sslmode=disable",
+				"REDIS_URL":     "redis://cache:6380/1",
+				"JWT_SECRET":    "a-test-secret-that-is-at-least-32-bytes",
 				"TLS_CERT_FILE": "/etc/aurix/tls/core.crt",
 				"TLS_KEY_FILE":  "/etc/aurix/tls/core.key",
 				"LOG_LEVEL":     "DEBUG",
@@ -33,6 +37,8 @@ func TestLoad(t *testing.T) {
 			want: Config{
 				HTTPAddr:    ":9443",
 				DatabaseURL: "postgres://user:pass@db:5432/other?sslmode=disable",
+				RedisURL:    "redis://cache:6380/1",
+				JWTSecret:   "a-test-secret-that-is-at-least-32-bytes",
 				TLSCertFile: "/etc/aurix/tls/core.crt",
 				TLSKeyFile:  "/etc/aurix/tls/core.key",
 				LogLevel:    "debug",
