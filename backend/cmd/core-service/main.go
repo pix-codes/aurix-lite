@@ -8,6 +8,7 @@ import (
 
 	corehttp "github.com/parakram/aurixpay-lite/backend/internal/core/delivery/http"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/config"
+	"github.com/parakram/aurixpay-lite/backend/internal/platform/database"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/logger"
 )
 
@@ -20,6 +21,11 @@ func main() {
 	log, err := logger.New(cfg.LogLevel)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "logger:", err)
+		os.Exit(1)
+	}
+
+	if err := database.Migrate(cfg.DatabaseURL); err != nil {
+		fmt.Fprintln(os.Stderr, "migrate:", err)
 		os.Exit(1)
 	}
 

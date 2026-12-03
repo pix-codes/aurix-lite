@@ -3,7 +3,7 @@ package config
 import "testing"
 
 func TestLoad(t *testing.T) {
-	keys := []string{"HTTP_ADDR", "TLS_CERT_FILE", "TLS_KEY_FILE", "LOG_LEVEL"}
+	keys := []string{"HTTP_ADDR", "DATABASE_URL", "TLS_CERT_FILE", "TLS_KEY_FILE", "LOG_LEVEL"}
 
 	tests := []struct {
 		name    string
@@ -13,17 +13,30 @@ func TestLoad(t *testing.T) {
 	}{
 		{
 			name: "defaults",
-			want: Config{":8443", "infrastructure/tls/local.crt", "infrastructure/tls/local.key", "info"},
+			want: Config{
+				HTTPAddr:    ":8443",
+				DatabaseURL: "postgres://aurix:change_me@localhost:5432/aurix_core?sslmode=disable",
+				TLSCertFile: "infrastructure/tls/local.crt",
+				TLSKeyFile:  "infrastructure/tls/local.key",
+				LogLevel:    "info",
+			},
 		},
 		{
 			name: "environment overrides",
 			env: map[string]string{
 				"HTTP_ADDR":     ":9443",
+				"DATABASE_URL":  "postgres://user:pass@db:5432/other?sslmode=disable",
 				"TLS_CERT_FILE": "/etc/aurix/tls/core.crt",
 				"TLS_KEY_FILE":  "/etc/aurix/tls/core.key",
 				"LOG_LEVEL":     "DEBUG",
 			},
-			want: Config{":9443", "/etc/aurix/tls/core.crt", "/etc/aurix/tls/core.key", "debug"},
+			want: Config{
+				HTTPAddr:    ":9443",
+				DatabaseURL: "postgres://user:pass@db:5432/other?sslmode=disable",
+				TLSCertFile: "/etc/aurix/tls/core.crt",
+				TLSKeyFile:  "/etc/aurix/tls/core.key",
+				LogLevel:    "debug",
+			},
 		},
 		{
 			name:    "invalid log level",
