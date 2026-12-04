@@ -12,6 +12,7 @@ import (
 
 	"github.com/parakram/aurixpay-lite/backend/internal/audit/application"
 	"github.com/parakram/aurixpay-lite/backend/internal/core/infrastructure/events"
+	"github.com/parakram/aurixpay-lite/backend/internal/platform/messaging"
 )
 
 const (
@@ -25,6 +26,7 @@ const (
 type Consumer struct {
 	client    *redis.Client
 	processor *application.Processor
+	failures  *messaging.FailureTracker
 	log       *slog.Logger
 	consumer  string
 }
@@ -37,10 +39,21 @@ func NewConsumer(redisURL string, processor *application.Processor, log *slog.Lo
 	if consumer == "" {
 		consumer = "audit-1"
 	}
-	return &Consumer{client: redis.NewClient(options), processor: processor, log: log, consumer: consumer}, nil
+	failures, err := messaging.NewFailureTracker(redisURL, events.TransferStream)
+	if err != nil {
+		return nil, err
+	}
+	return &Consumer{
+		client:    redis.NewClient(options),
+		processor: processor,
+		failures:  failures,
+		log:       log,
+		consumer:  consumer,
+	}, nil
 }
 
 func (c *Consumer) Close() error {
+	_ = c.failures.Close()
 	return c.client.Close()
 }
 
@@ -114,11 +127,21 @@ func (c *Consumer) processMessages(ctx context.Context, messages []redis.XMessag
 		}
 		if err := c.processor.Process(ctx, event); err != nil {
 			c.log.Error("audit event processing failed", "error", err, "event_id", event.ID, "stream_id", message.ID)
+			dead, dlErr := c.failures.Fail(ctx, message.ID, message.Values, err.Error())
+			if dlErr != nil {
+				c.log.Error("dead letter failed", "error", dlErr, "stream_id", message.ID)
+			} else if dead {
+				c.ack(ctx, message.ID)
+			}
 			continue
 		}
-		if err := c.client.XAck(ctx, events.TransferStream, consumerGroup, message.ID).Err(); err != nil {
-			c.log.Error("audit event ack failed", "error", err, "stream_id", message.ID)
-		}
+		c.ack(ctx, message.ID)
+	}
+}
+
+func (c *Consumer) ack(ctx context.Context, messageID string) {
+	if err := c.client.XAck(ctx, events.TransferStream, consumerGroup, messageID).Err(); err != nil {
+		c.log.Error("audit event ack failed", "error", err, "stream_id", messageID)
 	}
 }
 
