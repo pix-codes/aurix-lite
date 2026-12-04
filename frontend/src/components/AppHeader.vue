@@ -19,6 +19,7 @@ async function signOut(): Promise<void> {
         <RouterLink to="/dashboard">Dashboard</RouterLink>
         <RouterLink to="/beneficiaries">Beneficiaries</RouterLink>
         <RouterLink to="/transfer">Send money</RouterLink>
+        <RouterLink to="/transactions">History</RouterLink>
       </template>
       <RouterLink v-else to="/home">Home</RouterLink>
       <span class="role-badge">{{ role }}</span>

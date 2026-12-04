@@ -64,6 +64,13 @@ export interface TransferRequest {
   currency_code: 'USD'
 }
 
+export interface TransactionList {
+  items: Transaction[]
+  page: number
+  page_size: number
+  total: number
+}
+
 export interface ErrorBody {
   code: string
   message: string
