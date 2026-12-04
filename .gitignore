@@ -4,3 +4,9 @@ infrastructure/tls/*.key
 infrastructure/tls/*.pem
 Pre-Interview Project Task_Developer.pdf
 .DS_Store
+frontend/node_modules/
+frontend/dist/
+node_modules/
+
+docs/
+*.log
