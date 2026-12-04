@@ -34,6 +34,8 @@ type transferCompletedEvent struct {
 	TransferID           string    `json:"transfer_id"`
 	SourceAccountID      int64     `json:"source_account_id"`
 	DestinationAccountID int64     `json:"destination_account_id"`
+	SourceUserID         int64     `json:"source_user_id"`
+	DestinationUserID    int64     `json:"destination_user_id"`
 	AmountMinor          int64     `json:"amount_minor"`
 	Currency             string    `json:"currency"`
 	BeneficiaryName      string    `json:"beneficiary_name"`
@@ -168,6 +170,8 @@ func (r *TransferRepository) Execute(ctx context.Context, command application.Tr
 		TransferID:           transfer.ID,
 		SourceAccountID:      transfer.SourceAccountID,
 		DestinationAccountID: transfer.DestinationAccountID,
+		SourceUserID:         command.SourceUserID,
+		DestinationUserID:    lockedDestination.UserID,
 		AmountMinor:          transfer.Amount.AmountMinor,
 		Currency:             transfer.Amount.Currency,
 		BeneficiaryName:      transfer.BeneficiaryName,

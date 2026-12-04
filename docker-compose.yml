@@ -6,6 +6,7 @@ services:
       - "54322:5432"
     volumes:
       - pgdata:/var/lib/postgresql
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -43,6 +44,27 @@ services:
       - ./infrastructure/tls:/etc/aurix/tls:ro
     ports:
       - "8443:8443"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  audit-service:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    entrypoint: ["/audit-service"]
+    env_file: .env
+    environment:
+      HTTP_ADDR: :8444
+      AUDIT_DATABASE_URL: postgres://aurix:change_me@postgres:5432/aurix_audit?sslmode=disable
+      TLS_CERT_FILE: /etc/aurix/tls/local.crt
+      TLS_KEY_FILE: /etc/aurix/tls/local.key
+    volumes:
+      - ./infrastructure/tls:/etc/aurix/tls:ro
+    ports:
+      - "8444:8444"
     depends_on:
       postgres:
         condition: service_healthy

@@ -4,9 +4,11 @@ COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ ./
 RUN CGO_ENABLED=0 go build -o /out/core-service ./cmd/core-service
+RUN CGO_ENABLED=0 go build -o /out/audit-service ./cmd/audit-service
 
 FROM alpine:3.20
 RUN apk add --no-cache ca-certificates
 COPY --from=build /out/core-service /core-service
-EXPOSE 8443
+COPY --from=build /out/audit-service /audit-service
+EXPOSE 8443 8444
 ENTRYPOINT ["/core-service"]

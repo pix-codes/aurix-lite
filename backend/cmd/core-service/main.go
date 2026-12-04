@@ -10,6 +10,7 @@ import (
 
 	"github.com/parakram/aurixpay-lite/backend/internal/core/application"
 	corehttp "github.com/parakram/aurixpay-lite/backend/internal/core/delivery/http"
+	"github.com/parakram/aurixpay-lite/backend/internal/core/infrastructure/events"
 	"github.com/parakram/aurixpay-lite/backend/internal/core/infrastructure/postgres"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/config"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/database"
@@ -51,6 +52,16 @@ func main() {
 		os.Exit(1)
 	}
 	defer limiter.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stream, err := events.NewRedisStream(cfg.RedisURL)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "event stream:", err)
+		os.Exit(1)
+	}
+	defer stream.Close()
+	go events.NewPublisher(events.NewPostgresStore(db), stream, log).Run(ctx)
 
 	accountRepository := postgres.NewAccountRepository(db)
 	transferRepository := postgres.NewTransferRepository(db)
