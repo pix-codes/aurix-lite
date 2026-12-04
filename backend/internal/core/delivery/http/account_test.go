@@ -71,11 +71,19 @@ func newAccountTestApp(t *testing.T, beneficiaries beneficiaryRepositoryStub) (*
 	app := NewRouter(log)
 	RegisterAccountRoutes(app, AccountDeps{
 		Tokens:        tokens,
-		Dashboard:     application.NewDashboardUseCase(accounts),
+		Dashboard:     application.NewDashboardUseCase(accounts, stubDashboardCache{}),
 		Beneficiaries: application.NewBeneficiaryUseCase(beneficiaries, accounts),
 	})
 	return app, tokens
 }
+
+type stubDashboardCache struct{}
+
+func (stubDashboardCache) Get(context.Context, int64) (application.Dashboard, bool) {
+	return application.Dashboard{}, false
+}
+func (stubDashboardCache) Set(context.Context, int64, application.Dashboard) error { return nil }
+func (stubDashboardCache) Invalidate(context.Context, ...int64) error              { return nil }
 
 func TestDashboardEndpoint(t *testing.T) {
 	app, tokens := newAccountTestApp(t, beneficiaryRepositoryStub{})

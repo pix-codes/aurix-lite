@@ -26,12 +26,17 @@ type TransferExecutor interface {
 	Execute(ctx context.Context, command TransferCommand) (domain.Transfer, error)
 }
 
-type TransferUseCase struct {
-	executor TransferExecutor
+type DashboardInvalidator interface {
+	Invalidate(ctx context.Context, userIDs ...int64) error
 }
 
-func NewTransferUseCase(executor TransferExecutor) *TransferUseCase {
-	return &TransferUseCase{executor: executor}
+type TransferUseCase struct {
+	executor TransferExecutor
+	cache    DashboardInvalidator
+}
+
+func NewTransferUseCase(executor TransferExecutor, cache DashboardInvalidator) *TransferUseCase {
+	return &TransferUseCase{executor: executor, cache: cache}
 }
 
 func (u *TransferUseCase) Transfer(
@@ -63,6 +68,9 @@ func (u *TransferUseCase) Transfer(
 	for attempt := 0; attempt < transferMaxAttempts; attempt++ {
 		transfer, err = u.executor.Execute(ctx, command)
 		if !errors.Is(err, domain.ErrTransactionConflict) {
+			if err == nil && transfer.SourceUserID > 0 && transfer.DestinationUserID > 0 {
+				_ = u.cache.Invalidate(ctx, transfer.SourceUserID, transfer.DestinationUserID)
+			}
 			return transfer, err
 		}
 		if attempt < transferMaxAttempts-1 {

@@ -139,6 +139,8 @@ func (r *TransferRepository) Execute(ctx context.Context, command application.Tr
 		RequestFingerprint:   command.RequestFingerprint,
 		SourceAccountID:      lockedSource.ID,
 		DestinationAccountID: lockedDestination.ID,
+		SourceUserID:         lockedSource.UserID,
+		DestinationUserID:    lockedDestination.UserID,
 		BeneficiaryName:      beneficiaryName,
 		Amount:               command.Amount,
 		ReferenceNumber:      transferReference(uuid.NewString()),

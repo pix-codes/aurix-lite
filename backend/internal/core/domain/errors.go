@@ -17,5 +17,6 @@ var (
 	ErrBalanceOverflow         = errors.New("domain: balance overflow")
 	ErrTransferNotFound        = errors.New("domain: transfer not found")
 	ErrInvalidReviewTransition = errors.New("domain: invalid review transition")
+	ErrSearchUnavailable       = errors.New("domain: transaction search unavailable")
 	ErrForbidden               = errors.New("domain: forbidden")
 )

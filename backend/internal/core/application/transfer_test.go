@@ -44,7 +44,7 @@ func TestTransferValidation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			executor := &fakeTransferExecutor{}
-			_, err := NewTransferUseCase(executor).Transfer(context.Background(), 2, 1, tt.key, tt.amount, tt.currency)
+			_, err := NewTransferUseCase(executor, stubDashboardCache{}).Transfer(context.Background(), 2, 1, tt.key, tt.amount, tt.currency)
 			if !errors.Is(err, tt.wantError) {
 				t.Errorf("error = %v, want %v", err, tt.wantError)
 			}
@@ -57,7 +57,7 @@ func TestTransferValidation(t *testing.T) {
 
 func TestTransferCommandFingerprint(t *testing.T) {
 	executor := &fakeTransferExecutor{transfer: domain.Transfer{ID: "transfer-1"}}
-	useCase := NewTransferUseCase(executor)
+	useCase := NewTransferUseCase(executor, stubDashboardCache{})
 
 	transfer, err := useCase.Transfer(context.Background(), 2, 1, "key-1", 2500, domain.CurrencyUSD)
 	if err != nil {
@@ -83,12 +83,33 @@ func TestTransferCommandFingerprint(t *testing.T) {
 	}
 }
 
+type recordingInvalidator struct {
+	calls [][]int64
+}
+
+func (r *recordingInvalidator) Invalidate(_ context.Context, ids ...int64) error {
+	r.calls = append(r.calls, ids)
+	return nil
+}
+
+func TestTransferInvalidatesBothDashboards(t *testing.T) {
+	executor := &fakeTransferExecutor{transfer: domain.Transfer{ID: "transfer-1", SourceUserID: 2, DestinationUserID: 3}}
+	invalidator := &recordingInvalidator{}
+	_, err := NewTransferUseCase(executor, invalidator).Transfer(context.Background(), 2, 1, "key", 100, domain.CurrencyUSD)
+	if err != nil {
+		t.Fatalf("Transfer: %v", err)
+	}
+	if len(invalidator.calls) != 1 || len(invalidator.calls[0]) != 2 || invalidator.calls[0][0] != 2 || invalidator.calls[0][1] != 3 {
+		t.Errorf("invalidate calls = %v, want source 2 and destination 3", invalidator.calls)
+	}
+}
+
 func TestTransferRetriesTransactionConflicts(t *testing.T) {
 	executor := &fakeTransferExecutor{
 		transfer: domain.Transfer{ID: "transfer-1"},
 		errs:     []error{domain.ErrTransactionConflict, domain.ErrTransactionConflict, nil},
 	}
-	transfer, err := NewTransferUseCase(executor).Transfer(context.Background(), 2, 1, "key", 100, domain.CurrencyUSD)
+	transfer, err := NewTransferUseCase(executor, stubDashboardCache{}).Transfer(context.Background(), 2, 1, "key", 100, domain.CurrencyUSD)
 	if err != nil {
 		t.Fatalf("Transfer: %v", err)
 	}
@@ -103,7 +124,7 @@ func TestTransferStopsAfterThreeConflicts(t *testing.T) {
 		domain.ErrTransactionConflict,
 		domain.ErrTransactionConflict,
 	}}
-	_, err := NewTransferUseCase(executor).Transfer(context.Background(), 2, 1, "key", 100, domain.CurrencyUSD)
+	_, err := NewTransferUseCase(executor, stubDashboardCache{}).Transfer(context.Background(), 2, 1, "key", 100, domain.CurrencyUSD)
 	if !errors.Is(err, domain.ErrTransactionConflict) || executor.calls != 3 {
 		t.Errorf("error = %v calls = %d, want conflict after three attempts", err, executor.calls)
 	}

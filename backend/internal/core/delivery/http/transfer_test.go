@@ -32,7 +32,7 @@ func newTransferTestApp(t *testing.T, executor transferExecutorStub) (*fiber.App
 	app := NewRouter(log)
 	RegisterTransferRoutes(app, TransferDeps{
 		Tokens:    tokens,
-		Transfers: application.NewTransferUseCase(executor),
+		Transfers: application.NewTransferUseCase(executor, stubDashboardCache{}),
 	})
 	return app, tokens
 }

@@ -24,6 +24,8 @@ type Transfer struct {
 	RequestFingerprint   string
 	SourceAccountID      int64
 	DestinationAccountID int64
+	SourceUserID         int64
+	DestinationUserID    int64
 	BeneficiaryName      string
 	Amount               Money
 	ReferenceNumber      string

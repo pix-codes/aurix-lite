@@ -56,6 +56,27 @@ func (r *TransactionRepository) List(
 	return items, total, nil
 }
 
+func (r *TransactionRepository) All(ctx context.Context) ([]domain.Transfer, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT `+transferColumns+` FROM transfers ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: list all transfers: %w", err)
+	}
+	defer rows.Close()
+
+	transfers := make([]domain.Transfer, 0)
+	for rows.Next() {
+		transfer, err := scanTransfer(rows)
+		if err != nil {
+			return nil, fmt.Errorf("postgres: scan transfer for reindex: %w", err)
+		}
+		transfers = append(transfers, transfer)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("postgres: iterate transfers for reindex: %w", err)
+	}
+	return transfers, nil
+}
+
 func transactionWhere(filters application.TransactionFilters, accountID *int64) (string, []any) {
 	conditions := make([]string, 0, 7)
 	args := make([]any, 0, 7)

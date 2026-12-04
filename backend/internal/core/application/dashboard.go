@@ -20,15 +20,25 @@ type Dashboard struct {
 	RecentTransfers []domain.Transfer
 }
 
-type DashboardUseCase struct {
-	accounts AccountRepository
+type DashboardCache interface {
+	Get(ctx context.Context, userID int64) (Dashboard, bool)
+	Set(ctx context.Context, userID int64, dashboard Dashboard) error
+	Invalidate(ctx context.Context, userIDs ...int64) error
 }
 
-func NewDashboardUseCase(accounts AccountRepository) *DashboardUseCase {
-	return &DashboardUseCase{accounts: accounts}
+type DashboardUseCase struct {
+	accounts AccountRepository
+	cache    DashboardCache
+}
+
+func NewDashboardUseCase(accounts AccountRepository, cache DashboardCache) *DashboardUseCase {
+	return &DashboardUseCase{accounts: accounts, cache: cache}
 }
 
 func (u *DashboardUseCase) Get(ctx context.Context, userID int64) (Dashboard, error) {
+	if cached, ok := u.cache.Get(ctx, userID); ok {
+		return cached, nil
+	}
 	account, err := u.accounts.FindByUserID(ctx, userID)
 	if err != nil {
 		return Dashboard{}, fmt.Errorf("application: dashboard account: %w", err)
@@ -37,5 +47,7 @@ func (u *DashboardUseCase) Get(ctx context.Context, userID int64) (Dashboard, er
 	if err != nil {
 		return Dashboard{}, fmt.Errorf("application: dashboard transfers: %w", err)
 	}
-	return Dashboard{Account: account, RecentTransfers: transfers}, nil
+	dashboard := Dashboard{Account: account, RecentTransfers: transfers}
+	_ = u.cache.Set(ctx, userID, dashboard) // infrastructure logs cache failures; PostgreSQL result stands.
+	return dashboard, nil
 }

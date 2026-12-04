@@ -25,7 +25,7 @@ func (f *fakeTransactionRepository) List(_ context.Context, filters TransactionF
 func TestCustomerHistory(t *testing.T) {
 	transactions := &fakeTransactionRepository{items: []domain.Transfer{{ID: "one"}}, total: 8}
 	accounts := &fakeAccountRepository{byUser: domain.Account{ID: 1, UserID: 2}}
-	result, err := NewHistoryUseCase(transactions, accounts).CustomerHistory(context.Background(), 2, 0, 100)
+	result, err := NewHistoryUseCase(transactions, accounts, nil).CustomerHistory(context.Background(), 2, 0, 100)
 	if err != nil {
 		t.Fatalf("CustomerHistory: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestStaffHistoryValidation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := NewHistoryUseCase(&fakeTransactionRepository{}, &fakeAccountRepository{}).StaffHistory(context.Background(), tt.filters)
+			_, err := NewHistoryUseCase(&fakeTransactionRepository{}, &fakeAccountRepository{}, nil).StaffHistory(context.Background(), tt.filters)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("error = %v, wantErr %v", err, tt.wantErr)
 			}

@@ -13,6 +13,7 @@ import (
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/config"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/database"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/logger"
+	"github.com/parakram/aurixpay-lite/backend/internal/platform/search"
 )
 
 func main() {
@@ -38,7 +39,17 @@ func main() {
 	}
 	defer db.Close()
 
-	processor := auditapp.NewProcessor(auditpostgres.NewEventRepository(db))
+	indexer, err := search.New(cfg.OpenSearchURL)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "search:", err)
+		os.Exit(1)
+	}
+	defer indexer.Close()
+	if err := indexer.EnsureIndex(context.Background()); err != nil {
+		log.Warn("search index unavailable at startup; indexing will retry", "error", err)
+	}
+
+	processor := auditapp.NewProcessor(auditpostgres.NewEventRepository(db), indexer)
 	consumer, err := redisstream.NewConsumer(cfg.RedisURL, processor, log, os.Getenv("AUDIT_CONSUMER"))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "stream consumer:", err)

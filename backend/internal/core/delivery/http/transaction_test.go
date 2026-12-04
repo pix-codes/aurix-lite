@@ -31,7 +31,18 @@ func (s reviewRepositoryStub) Review(context.Context, int64, string, domain.Revi
 	return s.transfer, s.err
 }
 
-func newTransactionTestApp(t *testing.T, reviews reviewRepositoryStub) (*fiber.App, *security.JWTManager) {
+type transactionSearchStub struct {
+	err error
+}
+
+func (s transactionSearchStub) Search(context.Context, int64, string, int, int) ([]domain.Transfer, int, error) {
+	if s.err != nil {
+		return nil, 0, s.err
+	}
+	return []domain.Transfer{{ID: "transfer-1", SourceAccountID: 1, DestinationAccountID: 2, Amount: domain.Money{AmountMinor: 1000, Currency: "USD"}}}, 1, nil
+}
+
+func newTransactionTestApp(t *testing.T, reviews reviewRepositoryStub, searches ...application.TransactionSearch) (*fiber.App, *security.JWTManager) {
 	t.Helper()
 	log, _ := testLogger()
 	tokens, err := security.NewJWTManager("history-test-secret-that-is-at-least-32-bytes", 15*time.Minute)
@@ -43,15 +54,19 @@ func newTransactionTestApp(t *testing.T, reviews reviewRepositoryStub) (*fiber.A
 		items: []domain.Transfer{{ID: "transfer-1", SourceAccountID: 1, DestinationAccountID: 2, Amount: domain.Money{AmountMinor: 1000, Currency: "USD"}}},
 		total: 8,
 	}
+	var search application.TransactionSearch
+	if len(searches) > 0 {
+		search = searches[0]
+	}
 	app := NewRouter(log)
 	RegisterAccountRoutes(app, AccountDeps{
 		Tokens:        tokens,
-		Dashboard:     application.NewDashboardUseCase(accounts),
+		Dashboard:     application.NewDashboardUseCase(accounts, stubDashboardCache{}),
 		Beneficiaries: application.NewBeneficiaryUseCase(beneficiaryRepositoryStub{}, accounts),
 	})
 	RegisterTransactionRoutes(app, TransactionDeps{
 		Tokens:  tokens,
-		History: application.NewHistoryUseCase(transactions, accounts),
+		History: application.NewHistoryUseCase(transactions, accounts, search),
 		Reviews: application.NewReviewUseCase(reviews),
 	})
 	return app, tokens
@@ -71,6 +86,29 @@ func TestCustomerHistoryEndpoint(t *testing.T) {
 	items := body["items"].([]any)
 	if len(items) != 1 || items[0].(map[string]any)["direction"] != "debit" {
 		t.Errorf("items = %v, want one debit", items)
+	}
+}
+
+func TestCustomerSearchEndpoint(t *testing.T) {
+	app, tokens := newTransactionTestApp(t, reviewRepositoryStub{}, transactionSearchStub{})
+	token, _ := tokens.Issue(domain.User{ID: 2, Role: domain.RoleCustomer})
+	resp := authRequest(t, app, http.MethodGet, "/api/v1/transactions?q=Bob", nil, token)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	body := decodeAuthBody(t, resp)
+	if body["total"] != float64(1) {
+		t.Errorf("body = %v, want one search hit", body)
+	}
+}
+
+func TestCustomerSearchFailure(t *testing.T) {
+	app, tokens := newTransactionTestApp(t, reviewRepositoryStub{}, transactionSearchStub{err: domain.ErrSearchUnavailable})
+	token, _ := tokens.Issue(domain.User{ID: 2, Role: domain.RoleCustomer})
+	resp := authRequest(t, app, http.MethodGet, "/api/v1/transactions?q=Bob", nil, token)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("status = %d, want 503", resp.StatusCode)
 	}
 }
 

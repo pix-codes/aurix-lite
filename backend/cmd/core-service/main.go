@@ -10,11 +10,13 @@ import (
 
 	"github.com/parakram/aurixpay-lite/backend/internal/core/application"
 	corehttp "github.com/parakram/aurixpay-lite/backend/internal/core/delivery/http"
+	"github.com/parakram/aurixpay-lite/backend/internal/core/infrastructure/cache"
 	"github.com/parakram/aurixpay-lite/backend/internal/core/infrastructure/events"
 	"github.com/parakram/aurixpay-lite/backend/internal/core/infrastructure/postgres"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/config"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/database"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/logger"
+	"github.com/parakram/aurixpay-lite/backend/internal/platform/search"
 	"github.com/parakram/aurixpay-lite/backend/internal/platform/security"
 )
 
@@ -53,6 +55,19 @@ func main() {
 	}
 	defer limiter.Close()
 
+	dashboardCache, err := cache.NewDashboardCache(cfg.RedisURL, log)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "dashboard cache:", err)
+		os.Exit(1)
+	}
+	defer dashboardCache.Close()
+	searchClient, err := search.New(cfg.OpenSearchURL)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "search:", err)
+		os.Exit(1)
+	}
+	defer searchClient.Close()
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	stream, err := events.NewRedisStream(cfg.RedisURL)
@@ -62,6 +77,18 @@ func main() {
 	}
 	defer stream.Close()
 	go events.NewPublisher(events.NewPostgresStore(db), stream, log).Run(ctx)
+
+	invalidation, err := cache.NewInvalidationConsumer(cfg.RedisURL, dashboardCache, log)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cache invalidation:", err)
+		os.Exit(1)
+	}
+	defer invalidation.Close()
+	go func() {
+		if err := invalidation.Run(ctx); err != nil {
+			log.Error("cache invalidation consumer stopped", "error", err)
+		}
+	}()
 
 	accountRepository := postgres.NewAccountRepository(db)
 	transferRepository := postgres.NewTransferRepository(db)
@@ -74,18 +101,18 @@ func main() {
 	})
 	corehttp.RegisterAccountRoutes(app, corehttp.AccountDeps{
 		Tokens:    tokens,
-		Dashboard: application.NewDashboardUseCase(accountRepository),
+		Dashboard: application.NewDashboardUseCase(accountRepository, dashboardCache),
 		Beneficiaries: application.NewBeneficiaryUseCase(
 			postgres.NewBeneficiaryRepository(db), accountRepository,
 		),
 	})
 	corehttp.RegisterTransferRoutes(app, corehttp.TransferDeps{
 		Tokens:    tokens,
-		Transfers: application.NewTransferUseCase(transferRepository),
+		Transfers: application.NewTransferUseCase(transferRepository, dashboardCache),
 	})
 	corehttp.RegisterTransactionRoutes(app, corehttp.TransactionDeps{
 		Tokens:  tokens,
-		History: application.NewHistoryUseCase(postgres.NewTransactionRepository(db), accountRepository),
+		History: application.NewHistoryUseCase(postgres.NewTransactionRepository(db), accountRepository, searchClient),
 		Reviews: application.NewReviewUseCase(transferRepository),
 	})
 

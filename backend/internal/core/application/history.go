@@ -35,13 +35,18 @@ type TransactionRepository interface {
 	List(ctx context.Context, filters TransactionFilters, accountID *int64) ([]domain.Transfer, int, error)
 }
 
+type TransactionSearch interface {
+	Search(ctx context.Context, accountID int64, query string, page, pageSize int) ([]domain.Transfer, int, error)
+}
+
 type HistoryUseCase struct {
 	transactions TransactionRepository
 	accounts     AccountRepository
+	search       TransactionSearch
 }
 
-func NewHistoryUseCase(transactions TransactionRepository, accounts AccountRepository) *HistoryUseCase {
-	return &HistoryUseCase{transactions: transactions, accounts: accounts}
+func NewHistoryUseCase(transactions TransactionRepository, accounts AccountRepository, search TransactionSearch) *HistoryUseCase {
+	return &HistoryUseCase{transactions: transactions, accounts: accounts, search: search}
 }
 
 func (u *HistoryUseCase) CustomerHistory(ctx context.Context, userID int64, page, pageSize int) (TransactionList, error) {
@@ -53,6 +58,19 @@ func (u *HistoryUseCase) CustomerHistory(ctx context.Context, userID int64, page
 	result, err := u.list(ctx, TransactionFilters{Page: page, PageSize: pageSize}, &account.ID)
 	result.AccountID = account.ID
 	return result, err
+}
+
+func (u *HistoryUseCase) Search(ctx context.Context, userID int64, query string, page, pageSize int) (TransactionList, error) {
+	account, err := u.accounts.FindByUserID(ctx, userID)
+	if err != nil {
+		return TransactionList{}, fmt.Errorf("application: search account: %w", err)
+	}
+	page, pageSize = normalizePagination(page, pageSize)
+	items, total, err := u.search.Search(ctx, account.ID, query, page, pageSize)
+	if err != nil {
+		return TransactionList{}, fmt.Errorf("application: search transactions: %w", err)
+	}
+	return TransactionList{Items: items, AccountID: account.ID, Page: page, PageSize: pageSize, Total: total}, nil
 }
 
 func (u *HistoryUseCase) StaffHistory(ctx context.Context, filters TransactionFilters) (TransactionList, error) {

@@ -3,6 +3,7 @@ package http
 import (
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -36,6 +37,17 @@ func customerHistoryHandler(history *application.HistoryUseCase) fiber.Handler {
 		page, pageSize, err := paginationParameters(c)
 		if err != nil {
 			return Fail(c, fiber.StatusBadRequest, "VALIDATION", "invalid pagination parameters")
+		}
+		if query := strings.TrimSpace(c.Query("q")); query != "" {
+			result, err := history.Search(c.Context(), authenticatedIdentity(c).UserID, query, page, pageSize)
+			if err != nil {
+				return historyError(c, err)
+			}
+			items := make([]transferResponse, 0, len(result.Items))
+			for _, transfer := range result.Items {
+				items = append(items, newTransferResponse(transfer, result.AccountID))
+			}
+			return JSON(c, fiber.StatusOK, transactionListResponse(result, items))
 		}
 		result, err := history.CustomerHistory(c.Context(), authenticatedIdentity(c).UserID, page, pageSize)
 		if err != nil {
@@ -179,6 +191,8 @@ func historyError(c fiber.Ctx, err error) error {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION", "invalid history filters")
 	case errors.Is(err, domain.ErrAccountNotFound):
 		return Fail(c, fiber.StatusNotFound, "ACCOUNT_NOT_FOUND", "account not found")
+	case errors.Is(err, domain.ErrSearchUnavailable):
+		return Fail(c, fiber.StatusServiceUnavailable, "SEARCH_UNAVAILABLE", "transaction search is temporarily unavailable")
 	default:
 		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", "could not list transactions")
 	}

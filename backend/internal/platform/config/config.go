@@ -11,6 +11,7 @@ type Config struct {
 	DatabaseURL      string
 	AuditDatabaseURL string
 	RedisURL         string
+	OpenSearchURL    string
 	JWTSecret        string
 	TLSCertFile      string
 	TLSKeyFile       string
@@ -23,6 +24,7 @@ func Load() (Config, error) {
 		DatabaseURL:      envOr("DATABASE_URL", "postgres://aurix:change_me@localhost:54322/aurix_core?sslmode=disable"),
 		AuditDatabaseURL: envOr("AUDIT_DATABASE_URL", "postgres://aurix:change_me@localhost:54322/aurix_audit?sslmode=disable"),
 		RedisURL:         envOr("REDIS_URL", "redis://localhost:6379/0"),
+		OpenSearchURL:    envOr("OPENSEARCH_URL", "http://localhost:9200"),
 		JWTSecret:        envOr("JWT_SECRET", ""),
 		TLSCertFile:      envOr("TLS_CERT_FILE", "infrastructure/tls/local.crt"),
 		TLSKeyFile:       envOr("TLS_KEY_FILE", "infrastructure/tls/local.key"),
