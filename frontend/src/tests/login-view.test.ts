@@ -18,6 +18,7 @@ function makeRouter(): Router {
     routes: [
       { path: '/login', name: 'login', component: { template: '<div />' } },
       { path: '/home', name: 'home', component: { template: '<div />' } },
+      { path: '/dashboard', name: 'dashboard', component: { template: '<div />' } },
     ],
   })
 }
@@ -48,7 +49,7 @@ describe('LoginView', () => {
     await fillAndSubmit(wrapper)
 
     expect(loginMock).toHaveBeenCalledWith({ email: 'alice@aurix.test', password: 'password123' })
-    expect(router.currentRoute.value.name).toBe('home')
+    expect(router.currentRoute.value.name).toBe('dashboard')
   })
 
   it('shows a generic credential error and stays on the form', async () => {

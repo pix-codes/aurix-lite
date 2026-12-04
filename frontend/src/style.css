@@ -151,6 +151,85 @@ button:disabled {
   color: #475467;
 }
 
+.balance-label,
+.hint,
+.empty {
+  color: #475467;
+}
+
+.balance {
+  font-size: 2rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.money.debit {
+  color: #b42318;
+}
+
+.money.credit {
+  color: #067647;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.55rem 0.5rem;
+  border-bottom: 1px solid #e2e6ec;
+  white-space: nowrap;
+}
+
+th {
+  font-size: 0.85rem;
+  color: #475467;
+}
+
+.badge {
+  display: inline-block;
+  background: #eef2f6;
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.75rem;
+  margin-right: 0.25rem;
+}
+
+.secondary-button,
+.danger-button {
+  border: 1px solid #b9c2cf;
+  background: #fff;
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+  font: inherit;
+  cursor: pointer;
+  margin-right: 0.3rem;
+}
+
+.danger-button {
+  border-color: #fda29b;
+  color: #912018;
+}
+
 @media (max-width: 480px) {
   .app-header nav {
     gap: 0.7rem;

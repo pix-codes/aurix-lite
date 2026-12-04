@@ -7,7 +7,7 @@ import { validateLogin, type LoginErrors } from '../utils/validation'
 import ErrorBanner from '../components/ErrorBanner.vue'
 
 const router = useRouter()
-const { login, loading } = useAuth()
+const { login, loading, homeRoute } = useAuth()
 
 const email = ref('')
 const password = ref('')
@@ -21,7 +21,7 @@ async function submit(): Promise<void> {
 
   try {
     await login({ email: email.value.trim(), password: password.value })
-    await router.push({ name: 'home' })
+    await router.push(homeRoute.value)
   } catch (cause) {
     if (cause instanceof ApiError && cause.status === 429) {
       error.value = 'Too many sign-in attempts. Please wait a minute and try again.'

@@ -3,7 +3,7 @@ import { useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 
 const router = useRouter()
-const { role, logout } = useAuth()
+const { role, logout, homeRoute } = useAuth()
 
 async function signOut(): Promise<void> {
   logout()
@@ -13,9 +13,13 @@ async function signOut(): Promise<void> {
 
 <template>
   <header class="app-header">
-    <RouterLink class="brand" to="/home">AurixPay Lite</RouterLink>
+    <RouterLink class="brand" :to="homeRoute">AurixPay Lite</RouterLink>
     <nav aria-label="Main navigation">
-      <RouterLink to="/home">Home</RouterLink>
+      <template v-if="role === 'customer'">
+        <RouterLink to="/dashboard">Dashboard</RouterLink>
+        <RouterLink to="/beneficiaries">Beneficiaries</RouterLink>
+      </template>
+      <RouterLink v-else to="/home">Home</RouterLink>
       <span class="role-badge">{{ role }}</span>
       <button type="button" @click="signOut">Log out</button>
     </nav>

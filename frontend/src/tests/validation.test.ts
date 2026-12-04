@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { validateLogin } from '../utils/validation'
+import { validateBeneficiary, validateLogin } from '../utils/validation'
 
 describe('validateLogin', () => {
   it('accepts a complete email and password', () => {
@@ -15,5 +15,18 @@ describe('validateLogin', () => {
 
   it('rejects a malformed email', () => {
     expect(validateLogin('alice', 'password123').email).toBe('Enter a valid email address.')
+  })
+})
+
+describe('validateBeneficiary', () => {
+  it('requires both fields', () => {
+    expect(validateBeneficiary('', '')).toEqual({
+      name: 'Name is required.',
+      accountNumber: 'Account number is required.',
+    })
+  })
+
+  it('accepts trimmed values', () => {
+    expect(validateBeneficiary(' Carol ', ' 1000000003 ')).toEqual({})
   })
 })

@@ -60,6 +60,7 @@ function logout(): void {
 export function useAuth() {
   const isAuthenticated = computed(() => token.value !== null)
   const role = computed<Role | null>(() => identity.value?.role ?? null)
+  const homeRoute = computed(() => (role.value === 'customer' ? { name: 'dashboard' } : { name: 'home' }))
 
-  return { token, identity, ready, loading, isAuthenticated, role, login, logout, clear, restore }
+  return { token, identity, ready, loading, isAuthenticated, role, homeRoute, login, logout, clear, restore }
 }

@@ -1,5 +1,9 @@
 export type Role = 'customer' | 'staff'
 
+export type Direction = 'debit' | 'credit'
+export type TransactionStatus = 'pending' | 'completed' | 'failed'
+export type ReviewStatus = 'none' | 'flagged' | 'approved'
+
 export interface LoginRequest {
   email: string
   password: string
@@ -13,6 +17,45 @@ export interface LoginResponse {
 export interface Identity {
   user_id: number
   role: Role
+}
+
+export interface Account {
+  number: string
+  currency: string
+  balance_minor: number
+}
+
+export interface Transaction {
+  id: string
+  reference_number: string
+  beneficiary_name: string
+  amount_minor: number
+  currency: string
+  status: TransactionStatus
+  review_status: ReviewStatus
+  direction: Direction
+  created_at: string
+}
+
+export interface Dashboard {
+  account: Account
+  recent_transactions: Transaction[]
+}
+
+export interface Beneficiary {
+  id: number
+  name: string
+  account_number: string
+  created_at: string
+}
+
+export interface BeneficiaryRequest {
+  name: string
+  account_number: string
+}
+
+export interface BeneficiaryList {
+  items: Beneficiary[]
 }
 
 export interface ErrorBody {
