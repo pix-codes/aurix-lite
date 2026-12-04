@@ -58,6 +58,12 @@ export interface BeneficiaryList {
   items: Beneficiary[]
 }
 
+export interface TransferRequest {
+  beneficiary_id: number
+  amount_minor: number
+  currency_code: 'USD'
+}
+
 export interface ErrorBody {
   code: string
   message: string

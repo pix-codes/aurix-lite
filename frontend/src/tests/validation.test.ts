@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { validateBeneficiary, validateLogin } from '../utils/validation'
+import { validateBeneficiary, validateLogin, validateTransfer } from '../utils/validation'
 
 describe('validateLogin', () => {
   it('accepts a complete email and password', () => {
@@ -28,5 +28,25 @@ describe('validateBeneficiary', () => {
 
   it('accepts trimmed values', () => {
     expect(validateBeneficiary(' Carol ', ' 1000000003 ')).toEqual({})
+  })
+})
+
+describe('validateTransfer', () => {
+  it('requires a beneficiary and a positive amount', () => {
+    expect(validateTransfer(null, '')).toEqual({
+      beneficiary: 'Choose a beneficiary.',
+      amount: 'Amount is required.',
+    })
+  })
+
+  it('rejects non-integer and out-of-bounds amounts', () => {
+    expect(validateTransfer(3, '10.00').amount).toBe('Enter a whole number of cents.')
+    expect(validateTransfer(3, '0').amount).toContain('between 1 and 100000000')
+    expect(validateTransfer(3, '100000001').amount).toContain('between 1 and 100000000')
+  })
+
+  it('accepts the smallest and largest allowed amounts', () => {
+    expect(validateTransfer(3, '1')).toEqual({})
+    expect(validateTransfer(3, '100000000')).toEqual({})
   })
 })

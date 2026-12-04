@@ -23,6 +23,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/BeneficiariesView.vue'),
     meta: { requiresAuth: true, role: 'customer' },
   },
+  {
+    path: '/transfer',
+    name: 'transfer',
+    component: () => import('../views/TransferView.vue'),
+    meta: { requiresAuth: true, role: 'customer' },
+  },
   { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
 ]
 

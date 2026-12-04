@@ -18,6 +18,7 @@ async function signOut(): Promise<void> {
       <template v-if="role === 'customer'">
         <RouterLink to="/dashboard">Dashboard</RouterLink>
         <RouterLink to="/beneficiaries">Beneficiaries</RouterLink>
+        <RouterLink to="/transfer">Send money</RouterLink>
       </template>
       <RouterLink v-else to="/home">Home</RouterLink>
       <span class="role-badge">{{ role }}</span>

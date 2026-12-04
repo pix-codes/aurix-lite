@@ -230,6 +230,31 @@ th {
   color: #912018;
 }
 
+select {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #b9c2cf;
+  border-radius: 6px;
+  font: inherit;
+  background: #fff;
+}
+
+.receipt dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1rem;
+  margin: 0 0 1.2rem;
+}
+
+.receipt dt {
+  font-weight: 600;
+  color: #475467;
+}
+
+.receipt dd {
+  margin: 0;
+}
+
 @media (max-width: 480px) {
   .app-header nav {
     gap: 0.7rem;
