@@ -49,10 +49,7 @@ func (r *AccountRepository) FindByNumber(ctx context.Context, number string) (do
 
 func (r *AccountRepository) ListRecentTransfers(ctx context.Context, accountID int64, limit int) ([]domain.Transfer, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, idempotency_key, source_account_id, destination_account_id,
-		        beneficiary_name, amount_minor, currency_code, reference_number,
-		        status, review_status, reviewed_by, created_at, updated_at
-		 FROM transfers
+		`SELECT `+transferColumns+` FROM transfers
 		 WHERE source_account_id = $1 OR destination_account_id = $1
 		 ORDER BY created_at DESC, id DESC
 		 LIMIT $2`,
@@ -65,16 +62,10 @@ func (r *AccountRepository) ListRecentTransfers(ctx context.Context, accountID i
 
 	transfers := make([]domain.Transfer, 0, limit)
 	for rows.Next() {
-		var transfer domain.Transfer
-		var amountMinor int64
-		if err := rows.Scan(
-			&transfer.ID, &transfer.IdempotencyKey, &transfer.SourceAccountID, &transfer.DestinationAccountID,
-			&transfer.BeneficiaryName, &amountMinor, &transfer.Amount.Currency, &transfer.ReferenceNumber,
-			&transfer.Status, &transfer.ReviewStatus, &transfer.ReviewedBy, &transfer.CreatedAt, &transfer.UpdatedAt,
-		); err != nil {
+		transfer, err := scanTransfer(rows)
+		if err != nil {
 			return nil, fmt.Errorf("postgres: scan transfer: %w", err)
 		}
-		transfer.Amount.AmountMinor = amountMinor
 		transfers = append(transfers, transfer)
 	}
 	if err := rows.Err(); err != nil {

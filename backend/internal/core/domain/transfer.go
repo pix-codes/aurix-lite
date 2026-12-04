@@ -30,6 +30,7 @@ type Transfer struct {
 	Status               TransferStatus
 	ReviewStatus         ReviewStatus
 	ReviewedBy           *int64
+	ReviewedAt           *time.Time
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
 }

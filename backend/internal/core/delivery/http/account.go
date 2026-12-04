@@ -35,11 +35,13 @@ type transferResponse struct {
 }
 
 func RegisterAccountRoutes(app *fiber.App, deps AccountDeps) {
-	group := app.Group("/api/v1", Authenticate(deps.Tokens), RequireRole(domain.RoleCustomer))
-	group.Get("/dashboard", dashboardHandler(deps.Dashboard))
-	group.Get("/beneficiaries", listBeneficiariesHandler(deps.Beneficiaries))
-	group.Post("/beneficiaries", addBeneficiaryHandler(deps.Beneficiaries))
-	group.Delete("/beneficiaries/:id", deleteBeneficiaryHandler(deps.Beneficiaries))
+	dashboard := app.Group("/api/v1/dashboard", Authenticate(deps.Tokens), RequireRole(domain.RoleCustomer))
+	dashboard.Get("", dashboardHandler(deps.Dashboard))
+
+	beneficiaries := app.Group("/api/v1/beneficiaries", Authenticate(deps.Tokens), RequireRole(domain.RoleCustomer))
+	beneficiaries.Get("", listBeneficiariesHandler(deps.Beneficiaries))
+	beneficiaries.Post("", addBeneficiaryHandler(deps.Beneficiaries))
+	beneficiaries.Delete("/:id", deleteBeneficiaryHandler(deps.Beneficiaries))
 }
 
 func dashboardHandler(dashboard *application.DashboardUseCase) fiber.Handler {

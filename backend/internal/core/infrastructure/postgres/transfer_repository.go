@@ -271,27 +271,16 @@ func lockAccount(ctx context.Context, tx *sql.Tx, accountID int64) (domain.Accou
 }
 
 func findByIdempotency(ctx context.Context, db queryRower, sourceAccountID int64, key string) (domain.Transfer, bool, error) {
-	var transfer domain.Transfer
-	var amountMinor int64
-	err := db.QueryRowContext(ctx,
-		`SELECT id, idempotency_key, request_fingerprint, source_account_id, destination_account_id,
-		        beneficiary_name, amount_minor, currency_code, reference_number,
-		        status, review_status, reviewed_by, created_at, updated_at
-		 FROM transfers WHERE source_account_id = $1 AND idempotency_key = $2`,
+	transfer, err := scanTransfer(db.QueryRowContext(ctx,
+		`SELECT `+transferColumns+` FROM transfers WHERE source_account_id = $1 AND idempotency_key = $2`,
 		sourceAccountID, key,
-	).Scan(
-		&transfer.ID, &transfer.IdempotencyKey, &transfer.RequestFingerprint,
-		&transfer.SourceAccountID, &transfer.DestinationAccountID, &transfer.BeneficiaryName,
-		&amountMinor, &transfer.Amount.Currency, &transfer.ReferenceNumber,
-		&transfer.Status, &transfer.ReviewStatus, &transfer.ReviewedBy, &transfer.CreatedAt, &transfer.UpdatedAt,
-	)
+	))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Transfer{}, false, nil
 	}
 	if err != nil {
 		return domain.Transfer{}, false, transferError("find idempotency record", err)
 	}
-	transfer.Amount.AmountMinor = amountMinor
 	return transfer, true, nil
 }
 
