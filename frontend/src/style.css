@@ -301,6 +301,11 @@ select {
   margin-bottom: 0.5rem;
 }
 
+:where(input, select, button, a):focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
 @media (max-width: 480px) {
   .app-header nav {
     gap: 0.7rem;
