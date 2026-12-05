@@ -21,7 +21,7 @@ async function signOut(): Promise<void> {
         <RouterLink to="/transfer">Send money</RouterLink>
         <RouterLink to="/transactions">History</RouterLink>
       </template>
-      <RouterLink v-else to="/home">Home</RouterLink>
+      <RouterLink v-else :to="homeRoute">Review queue</RouterLink>
       <span class="role-badge">{{ role }}</span>
       <button type="button" @click="signOut">Log out</button>
     </nav>

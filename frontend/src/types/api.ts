@@ -71,6 +71,36 @@ export interface TransactionList {
   total: number
 }
 
+export interface StaffTransaction {
+  id: string
+  reference_number: string
+  source_account_id: number
+  destination_account_id: number
+  beneficiary_name: string
+  amount_minor: number
+  currency: string
+  status: TransactionStatus
+  review_status: ReviewStatus
+  reviewed_by: number | null
+  reviewed_at: string | null
+  created_at: string
+}
+
+export interface StaffTransactionList {
+  items: StaffTransaction[]
+  page: number
+  page_size: number
+  total: number
+}
+
+export interface StaffFilters {
+  from?: string
+  to?: string
+  status?: TransactionStatus
+  minAmount?: number
+  maxAmount?: number
+}
+
 export interface ErrorBody {
   code: string
   message: string

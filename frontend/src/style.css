@@ -290,6 +290,17 @@ select {
   width: auto;
 }
 
+.filter-form {
+  margin-bottom: 1rem;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+
 @media (max-width: 480px) {
   .app-header nav {
     gap: 0.7rem;

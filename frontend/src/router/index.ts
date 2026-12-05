@@ -35,6 +35,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/TransactionsView.vue'),
     meta: { requiresAuth: true, role: 'customer' },
   },
+  {
+    path: '/staff/transactions',
+    name: 'staff-transactions',
+    component: () => import('../views/StaffTransactionsView.vue'),
+    meta: { requiresAuth: true, role: 'staff' },
+  },
   { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
 ]
 
@@ -50,6 +56,6 @@ router.beforeEach(async (to) => {
   if (to.name === 'login' && auth.isAuthenticated.value) return auth.homeRoute.value
   if (to.meta.requiresAuth && !auth.isAuthenticated.value) return { name: 'login' }
   if (to.meta.role && auth.role.value !== to.meta.role) return { name: 'forbidden' }
-  if (to.name === 'home' && auth.role.value === 'customer') return { name: 'dashboard' }
+  if (to.name === 'home' && auth.isAuthenticated.value) return auth.homeRoute.value
   return true
 })

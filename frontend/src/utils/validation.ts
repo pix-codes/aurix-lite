@@ -16,6 +16,15 @@ export interface TransferErrors {
 export const MIN_AMOUNT_MINOR = 1
 export const MAX_AMOUNT_MINOR = 100_000_000
 
+export interface StaffFilterErrors {
+  from?: string
+  to?: string
+  minAmount?: string
+  maxAmount?: string
+}
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function validateLogin(email: string, password: string): LoginErrors {
@@ -53,6 +62,31 @@ export function validateTransfer(beneficiaryId: number | null, amountMinor: stri
     if (!Number.isSafeInteger(value) || value < MIN_AMOUNT_MINOR || value > MAX_AMOUNT_MINOR) {
       errors.amount = 'Amount must be between 1 and 100000000 cents (0.01–1000000.00 USD).'
     }
+  }
+
+  return errors
+}
+
+export function validateStaffFilters(filters: {
+  from: string
+  to: string
+  minAmount: string
+  maxAmount: string
+}): StaffFilterErrors {
+  const errors: StaffFilterErrors = {}
+
+  if (filters.from && !DATE_PATTERN.test(filters.from)) errors.from = 'Use YYYY-MM-DD.'
+  if (filters.to && !DATE_PATTERN.test(filters.to)) errors.to = 'Use YYYY-MM-DD.'
+  if (filters.from && filters.to && filters.from > filters.to) {
+    errors.from = 'From date must not be after to date.'
+  }
+
+  const min = filters.minAmount.trim()
+  const max = filters.maxAmount.trim()
+  if (min && !/^\d+$/.test(min)) errors.minAmount = 'Use a non-negative whole number of cents.'
+  if (max && !/^\d+$/.test(max)) errors.maxAmount = 'Use a non-negative whole number of cents.'
+  if (!errors.minAmount && !errors.maxAmount && min && max && Number(min) > Number(max)) {
+    errors.minAmount = 'Minimum must not exceed maximum.'
   }
 
   return errors
