@@ -1,0 +1,1655 @@
+{
+  "info": {
+    "name": "AurixPay Lite API",
+    "description": "Run folders in order: Auth -> Customer tasks -> Staff tasks -> Ops. Pre-request scripts auto-login when needed and create idempotency keys; test scripts assert responses and store IDs for the next step.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{customerToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.collectionVariables.get(\"idempotencyKey\")) { pm.collectionVariables.set(\"idempotencyKey\", \"pm-\" + Date.now()); }",
+          "if (!pm.collectionVariables.get(\"errorKey\")) { pm.collectionVariables.set(\"errorKey\", \"pmerr-\" + Date.now()); }",
+          "pm.collectionVariables.set(\"requestedAt\", new Date().toISOString());",
+          "pm.collectionVariables.set(\"beneficiaryName\", \"Postman Beneficiary \" + Date.now());"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://localhost:8443"
+    },
+    {
+      "key": "auditUrl",
+      "value": "https://localhost:8444"
+    },
+    {
+      "key": "customerEmail",
+      "value": "alice@aurix.test"
+    },
+    {
+      "key": "customerPassword",
+      "value": "password123"
+    },
+    {
+      "key": "staffEmail",
+      "value": "staff@aurix.test"
+    },
+    {
+      "key": "staffPassword",
+      "value": "password123"
+    },
+    {
+      "key": "customerToken",
+      "value": ""
+    },
+    {
+      "key": "staffToken",
+      "value": ""
+    },
+    {
+      "key": "beneficiaryId",
+      "value": "3"
+    },
+    {
+      "key": "beneficiaryName",
+      "value": "Postman Beneficiary"
+    },
+    {
+      "key": "destinationAccount",
+      "value": "1000000002"
+    },
+    {
+      "key": "sendAmount",
+      "value": "1000"
+    },
+    {
+      "key": "idempotencyKey",
+      "value": ""
+    },
+    {
+      "key": "errorKey",
+      "value": ""
+    },
+    {
+      "key": "transferId",
+      "value": ""
+    },
+    {
+      "key": "reference",
+      "value": ""
+    },
+    {
+      "key": "expectedReviewStatus",
+      "value": "flagged"
+    },
+    {
+      "key": "requestedAt",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Auth - run first to store tokens",
+      "item": [
+        {
+          "name": "Login Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"returns a JWT\", function () { var b = pm.response.json(); pm.expect(b.token).to.be.a(\"string\").and.not.empty; pm.expect(b.token_type).to.eql(\"Bearer\"); });",
+                  "",
+                  "pm.collectionVariables.set(\"customerToken\", pm.response.json().token);",
+                  "pm.test(\"response time under 2s\", function () { pm.expect(pm.response.responseTime).to.be.below(2000); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Staff",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{staffEmail}}\",\"password\":\"{{staffPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"returns a staff JWT\", function () { var b = pm.response.json(); pm.expect(b.token).to.be.a(\"string\"); pm.collectionVariables.set(\"staffToken\", b.token); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Me - verify identity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"identity from JWT\", function () { var b = pm.response.json(); pm.expect(b.role).to.eql(\"customer\"); pm.expect(b.user_id).to.eql(2); });"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get(\"customerToken\")) {",
+              "    pm.sendRequest({",
+              "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+              "        method: \"POST\",",
+              "        header: { \"Content-Type\": \"application/json\" },",
+              "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+              "    }, function (err, res) {",
+              "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+              "    });",
+              "}",
+              "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Customer tasks",
+      "item": [
+        {
+          "name": "Dashboard - balance and last five",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"account and recent transactions\", function () {",
+                  "    var b = pm.response.json();",
+                  "    pm.expect(b.account.balance_minor).to.be.a(\"number\");",
+                  "    pm.expect(b.account.currency).to.eql(\"USD\");",
+                  "    pm.expect(b.recent_transactions).to.be.an(\"array\");",
+                  "    pm.expect(b.recent_transactions.length).to.be.at.most(5);",
+                  "});",
+                  "pm.test(\"X-Request-ID header\", function () { pm.expect(pm.response.headers.get(\"X-Request-ID\")).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Beneficiaries - list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/beneficiaries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "beneficiaries"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"items array\", function () { pm.expect(pm.response.json().items).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Beneficiaries - delete existing (setup)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/beneficiaries/{{beneficiaryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "beneficiaries",
+                "{{beneficiaryId}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"delete is idempotent\", function () { pm.expect([204, 404]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Beneficiaries - add",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/beneficiaries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "beneficiaries"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"{{beneficiaryName}}\",\"account_number\":\"{{destinationAccount}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"beneficiary created\", function () {",
+                  "    var b = pm.response.json();",
+                  "    pm.expect(b.id).to.be.a(\"number\");",
+                  "    pm.collectionVariables.set(\"beneficiaryId\", String(b.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transfer - send money",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"beneficiary_id\":{{beneficiaryId}},\"amount_minor\":{{sendAmount}},\"currency_code\":\"USD\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"completed transfer\", function () {",
+                  "    var b = pm.response.json();",
+                  "    pm.expect(b.status).to.eql(\"completed\");",
+                  "    pm.expect(b.direction).to.eql(\"debit\");",
+                  "    pm.expect(b.amount_minor).to.eql(Number(pm.collectionVariables.get(\"sendAmount\")));",
+                  "    pm.collectionVariables.set(\"transferId\", b.id);",
+                  "    pm.collectionVariables.set(\"reference\", b.reference_number);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transfer - replay same key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"beneficiary_id\":{{beneficiaryId}},\"amount_minor\":{{sendAmount}},\"currency_code\":\"USD\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"same transfer returned\", function () {",
+                  "    var b = pm.response.json();",
+                  "    pm.expect(b.id).to.eql(pm.collectionVariables.get(\"transferId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transfer - same key different body (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"beneficiary_id\":{{beneficiaryId}},\"amount_minor\":2000,\"currency_code\":\"USD\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", function () { pm.response.to.have.status(409); });",
+                  "",
+                  "pm.test(\"error envelope\", function () { var b = pm.response.json(); pm.expect(b.error.code).to.be.a(\"string\"); pm.expect(b.error.message).to.be.a(\"string\"); });",
+                  "pm.test(\"idempotency conflict code\", function () { pm.expect(pm.response.json().error.code).to.eql(\"IDEMPOTENCY_CONFLICT\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transfer - insufficient funds (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{errorKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"beneficiary_id\":{{beneficiaryId}},\"amount_minor\":100000000,\"currency_code\":\"USD\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", function () { pm.response.to.have.status(422); });",
+                  "",
+                  "pm.test(\"error envelope\", function () { var b = pm.response.json(); pm.expect(b.error.code).to.be.a(\"string\"); pm.expect(b.error.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transfer - invalid amount (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{errorKey}}2"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"beneficiary_id\":{{beneficiaryId}},\"amount_minor\":0,\"currency_code\":\"USD\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", function () { pm.response.to.have.status(422); });",
+                  "",
+                  "pm.test(\"error envelope\", function () { var b = pm.response.json(); pm.expect(b.error.code).to.be.a(\"string\"); pm.expect(b.error.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "History - paginated",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transactions?page=1&page_size=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "page_size",
+                  "value": "5",
+                  "disabled": false
+                }
+              ],
+              "variable": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"pagination envelope\", function () {",
+                  "    var b = pm.response.json();",
+                  "    pm.expect(b.page).to.eql(1);",
+                  "    pm.expect(b.page_size).to.eql(5);",
+                  "    pm.expect(b.total).to.be.at.least(1);",
+                  "    pm.expect(b.items).to.be.an(\"array\");",
+                  "});",
+                  "pm.test(\"direction is debit or credit\", function () {",
+                  "    pm.response.json().items.forEach(function (t) { pm.expect([\"debit\", \"credit\"]).to.include(t.direction); });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search - beneficiary name",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transactions?q=Bob%20Customer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Bob Customer",
+                  "disabled": false
+                }
+              ],
+              "variable": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"search returns hits\", function () {",
+                  "    var b = pm.response.json();",
+                  "    pm.expect(b.total).to.be.at.least(1);",
+                  "    pm.expect(b.items).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search - reference number",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transactions?q={{reference}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "{{reference}}",
+                  "disabled": false
+                }
+              ],
+              "variable": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"search returns hits\", function () {",
+                  "    var b = pm.response.json();",
+                  "    pm.expect(b.total).to.be.at.least(1);",
+                  "    pm.expect(b.items).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search - amount 10.00",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transactions?q=10.00",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "10.00",
+                  "disabled": false
+                }
+              ],
+              "variable": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"customerEmail\"), password: pm.collectionVariables.get(\"customerPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"customerToken\", res.json().token); }",
+                  "    });",
+                  "}",
+                  "pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + (pm.collectionVariables.get(\"customerToken\") || \"\") });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"search returns hits\", function () {",
+                  "    var b = pm.response.json();",
+                  "    pm.expect(b.total).to.be.at.least(1);",
+                  "    pm.expect(b.items).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Staff tasks",
+      "item": [
+        {
+          "name": "Staff list - filters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/staff/transactions?status=completed&min_amount=100&max_amount=5000&page_size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "staff",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "completed",
+                  "disabled": false
+                },
+                {
+                  "key": "min_amount",
+                  "value": "100",
+                  "disabled": false
+                },
+                {
+                  "key": "max_amount",
+                  "value": "5000",
+                  "disabled": false
+                },
+                {
+                  "key": "page_size",
+                  "value": "20",
+                  "disabled": false
+                }
+              ],
+              "variable": []
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"staffToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"staffEmail\"), password: pm.collectionVariables.get(\"staffPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"staffToken\", res.json().token); }",
+                  "    });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"staff fields present\", function () {",
+                  "    var b = pm.response.json();",
+                  "    pm.expect(b.total).to.be.at.least(1);",
+                  "    pm.expect(b.items[0]).to.have.property(\"source_account_id\");",
+                  "    pm.expect(b.items[0]).to.have.property(\"review_status\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Review - flag",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/staff/transactions/{{transferId}}/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "staff",
+                "transactions",
+                "{{transferId}}",
+                "review"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"flag\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"staffToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"staffEmail\"), password: pm.collectionVariables.get(\"staffPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"staffToken\", res.json().token); }",
+                  "    });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"expectedReviewStatus\", \"flagged\");",
+                  "",
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"review fields\", function () {",
+                  "    var b = pm.response.json();",
+                  "    pm.expect(b.review_status).to.eql(pm.collectionVariables.get(\"expectedReviewStatus\"));",
+                  "    pm.expect(b.reviewed_by).to.eql(1);",
+                  "    pm.expect(b.reviewed_at).to.be.a(\"string\");",
+                  "    pm.expect(b.status).to.eql(\"completed\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Review - flag again (idempotent)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/staff/transactions/{{transferId}}/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "staff",
+                "transactions",
+                "{{transferId}}",
+                "review"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"flag\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"staffToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"staffEmail\"), password: pm.collectionVariables.get(\"staffPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"staffToken\", res.json().token); }",
+                  "    });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"expectedReviewStatus\", \"flagged\");",
+                  "",
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"review fields\", function () {",
+                  "    var b = pm.response.json();",
+                  "    pm.expect(b.review_status).to.eql(pm.collectionVariables.get(\"expectedReviewStatus\"));",
+                  "    pm.expect(b.reviewed_by).to.eql(1);",
+                  "    pm.expect(b.reviewed_at).to.be.a(\"string\");",
+                  "    pm.expect(b.status).to.eql(\"completed\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Review - approve",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/staff/transactions/{{transferId}}/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "staff",
+                "transactions",
+                "{{transferId}}",
+                "review"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"approve\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"staffToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"staffEmail\"), password: pm.collectionVariables.get(\"staffPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"staffToken\", res.json().token); }",
+                  "    });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"expectedReviewStatus\", \"approved\");",
+                  "",
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"review fields\", function () {",
+                  "    var b = pm.response.json();",
+                  "    pm.expect(b.review_status).to.eql(pm.collectionVariables.get(\"expectedReviewStatus\"));",
+                  "    pm.expect(b.reviewed_by).to.eql(1);",
+                  "    pm.expect(b.reviewed_at).to.be.a(\"string\");",
+                  "    pm.expect(b.status).to.eql(\"completed\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Review - approved cannot be reflagged (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/staff/transactions/{{transferId}}/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "staff",
+                "transactions",
+                "{{transferId}}",
+                "review"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\":\"flag\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"staffToken\")) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+                  "        method: \"POST\",",
+                  "        header: { \"Content-Type\": \"application/json\" },",
+                  "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"staffEmail\"), password: pm.collectionVariables.get(\"staffPassword\") }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.code === 200) { pm.collectionVariables.set(\"staffToken\", res.json().token); }",
+                  "    });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", function () { pm.response.to.have.status(409); });",
+                  "",
+                  "pm.test(\"error envelope\", function () { var b = pm.response.json(); pm.expect(b.error.code).to.be.a(\"string\"); pm.expect(b.error.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get(\"staffToken\")) {",
+              "    pm.sendRequest({",
+              "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/v1/auth/login\",",
+              "        method: \"POST\",",
+              "        header: { \"Content-Type\": \"application/json\" },",
+              "        body: { mode: \"raw\", raw: JSON.stringify({ email: pm.collectionVariables.get(\"staffEmail\"), password: pm.collectionVariables.get(\"staffPassword\") }) }",
+              "    }, function (err, res) {",
+              "        if (!err && res.code === 200) { pm.collectionVariables.set(\"staffToken\", res.json().token); }",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Ops",
+      "item": [
+        {
+          "name": "Health - core",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/healthz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "healthz"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"service is healthy\", function () { var b = pm.response.json(); pm.expect(b.status).to.eql(\"ok\"); pm.expect(b.service).to.eql(\"core\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health - audit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{auditUrl}}/healthz",
+              "host": [
+                "{{auditUrl}}"
+              ],
+              "path": [
+                "healthz"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"service is healthy\", function () { var b = pm.response.json(); pm.expect(b.status).to.eql(\"ok\"); pm.expect(b.service).to.eql(\"audit\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
